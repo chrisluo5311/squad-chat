@@ -117,7 +117,7 @@ Clawd 的專屬空間。牠的心情會隨工作階段變化：Claude 工作時�
 
 <figure class="shot pane"><img src="/squad-chat/media/rooms/monitor.png" alt="Monitor 房間：CPU 和負載與溫度、記憶體和 swap、GPU 和功耗與風扇，以及網路圖表。" /></figure>
 
-即時顯示本機狀態，不需要 sudo：CPU、記憶體、GPU、網路、磁碟和電池。在 Mac 上，溫度和功耗需要 [macmon](https://github.com/vladkens/macmon)（`brew install macmon`）。Windows 只讓系統管理員讀取溫度，所以在 Windows 上不顯示溫度，NVIDIA GPU 則透過 `nvidia-smi` 顯示。溫度過高或容量將滿時會發出通知，可用 `/chat set monitor alerts off` 關閉。
+即時顯示本機狀態，不需要 sudo：CPU、記憶體、GPU、網路、磁碟和電池。在 Mac 上，溫度和功耗需要 [macmon](https://github.com/vladkens/macmon)（`brew install macmon`）。Windows 只讓系統管理員讀取溫度，所以在 Windows 上不顯示溫度，NVIDIA GPU 則透過 `nvidia-smi` 顯示。在 Windows 上，每個本機磁碟（`C:`、`D:` 等）各有一條。溫度過高或容量將滿時會發出通知，可用 `/chat set monitor alerts off` 關閉。
 
 ## ⧉ Clipboard
 

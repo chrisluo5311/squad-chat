@@ -26,7 +26,9 @@ const WIDGETS = {
   // `more`: words after the "+ 3 more" line, or on one of their own.
   table: { items: "path!", columns: "columns!", drop: "drop", pick: "pick", max: "int", empty: "text", more: "text" },
   tiles: { tiles: "tiles!" },
-  meter: { label: "text!", value: "path!", right: "text", color: "color" },
+  // A meter with `each` repeats for the first `max` (8) items of a list,
+  // which its bindings reach as `it`, as a pill's do.
+  meter: { label: "text!", value: "path!", right: "text", color: "color", each: "path", max: "int" },
   text: { text: "text!", color: "color" },
   // Drawn on the desktop (a card's `desktop` body); the terminal makes do.
   stat: { value: "path!", right: "text", color: "color" },

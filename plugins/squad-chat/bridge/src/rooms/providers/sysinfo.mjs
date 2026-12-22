@@ -7,7 +7,8 @@
 //   Linux  os.cpus(), /proc/meminfo, /proc/net/dev, df, /sys/class/power_supply,
 //          /sys/class/thermal, nvidia-smi.
 //   Windows  os.cpus(), os.totalmem/freemem, statfs, netstat -e, nvidia-smi,
-//          and PowerShell (CIM) every 30 s for the battery and page file.
+//          and PowerShell (CIM) every 30 s for the battery, page file and
+//          which drives there are.
 //
 // Rates and charts need the sample before, so each room keeps its last
 // sample and 60 points of history while the bridge runs. Display strings are
@@ -239,7 +240,8 @@ export function parseNetstatE(text) {
 // Win32_Battery's BatteryStatus, as the room's words.
 const WIN_BATTERY = { 1: "on battery", 3: "charged", 4: "on battery", 5: "on battery", 6: "charging", 7: "charging", 8: "charging", 9: "charging" };
 
-// The battery and the page file (swap): one PowerShell query, as JSON.
+// The battery, the page file (swap) and the local drives' letters: one
+// PowerShell query, as JSON.
 export function parseWinSlow(text) {
   let d;
   try { d = JSON.parse(String(text ?? "").trim()); } catch { return null; }
@@ -254,16 +256,18 @@ export function parseWinSlow(text) {
     battery: b && b.pct != null && Number.isFinite(Number(b.pct)) ?{ pct: Number(b.pct), state, timeText: left, power: "" } : null,
     swapTotal: mb("total"),
     swapUsed: mb("used"),
+    drives: [d?.drives ?? []].flat().filter((x) => /^[A-Z]:$/.test(x)),
   };
 }
 
 const WIN_SLOW_MS = 30_000;   // PowerShell takes about half a second to start
 const WIN_QUERY = "$b=@(Get-CimInstance Win32_Battery|%{@{pct=$_.EstimatedChargeRemaining;status=$_.BatteryStatus;minutes=$_.EstimatedRunTime}});"
   + "$p=@(Get-CimInstance Win32_PageFileUsage|%{@{total=$_.AllocatedBaseSize;used=$_.CurrentUsage}});"
-  + "@{battery=$b;page=$p}|ConvertTo-Json -Compress -Depth 4";
+  + "$d=@(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3'|%{$_.DeviceID});"   // 3: a local disk, not a network drive or a disc
+  + "@{battery=$b;page=$p;drives=$d}|ConvertTo-Json -Compress -Depth 4";
 
-// Memory and disk from Node, network from netstat, the battery and page
-// file from PowerShell now and then. Temperatures need an administrator on
+// Memory and disks from Node, network from netstat, the battery, page file
+// and drive letters from PowerShell now and then. Temperatures need an administrator on
 // Windows, so there are none; nvidia-smi gives an NVIDIA GPU's.
 async function windows(ctx, s) {
   // The PowerShell query is asked for once at a time, and only the first
@@ -274,27 +278,43 @@ async function windows(ctx, s) {
     query = ctx.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_QUERY], { timeoutMs: 10_000 })
       .then((out) => { s.winSlow = parseWinSlow(out); }, () => {});
   }
-  const [net, fsStat, gpu] = await Promise.all([
+  const [net, gpu] = await Promise.all([
     ctx.run(["netstat", "-e"]),
-    ctx.fs?.statfs?.(`${process.env.SystemDrive || "C:"}\\`),
     ctx.run(["nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu,power.draw", "--format=csv,noheader,nounits"]),
     s.winSlow === undefined ? query : null,
   ]);
   const slow = s.winSlow;
   const total = ctx.totalmem?.();
-  const disk = fsStat ? { total: fsStat.blocks * fsStat.bsize, free: fsStat.bavail * fsStat.bsize } : null;
+  // The system drive first, and alone when PowerShell gave no letters. One
+  // that can't be read (locked by BitLocker) is left out.
+  const system = (process.env.SystemDrive || "C:").toUpperCase();
+  const letters = [system, ...(slow?.drives ?? []).filter((x) => x !== system).sort()];
+  const disks = (await Promise.all(letters.map(async (name) => {
+    const st = await ctx.fs?.statfs?.(`${name}\\`);
+    const size = st ? st.blocks * st.bsize : 0;
+    const free = st ? st.bavail * st.bsize : 0;
+    return size > 0 ? { name, total: size, free, used: size - free } : null;
+  }))).filter(Boolean);
   // No nvidia-smi is no GPU figures (Number("") would be a 0%).
   const [gUse, gTemp, gPower] = gpu?.trim() ? gpu.trim().split("\n")[0].split(",").map((x) => Number(x.trim())) : [];
   return {
     mem: total ? { used: total - ctx.freemem(), total, swapUsed: slow?.swapUsed ?? 0, swapTotal: slow?.swapTotal ?? 0 } : null,
     pressure: null,
     net: parseNetstatE(net),
-    disk: disk && disk.total > 0 ? { ...disk, used: disk.total - disk.free } : null,
+    disk: disks[0] ?? null,
+    disks,
     battery: slow?.battery ?? null,
     gpuUse: Number.isFinite(gUse) ? gUse : null,
     sensors: Number.isFinite(gTemp) ? { gpuTemp: gTemp, gpuPower: Number.isFinite(gPower) ? gPower : undefined, fans: [] } : null,
     sensorHint: "",
   };
+}
+
+// "172/199 GB": a drive's figures, short enough for a meter's last column.
+function usedOfTotal(d) {
+  const used = bytes(d.used, 0);
+  const total = bytes(d.total, 0);
+  return used.split(" ")[1] === total.split(" ")[1] ? `${used.split(" ")[0]}/${total}` : `${used}/${total}`;
 }
 
 // ---------------------------------------------------------------- the sample
@@ -343,13 +363,15 @@ export default {
       ? { pct: os.gpuUse, tempText: celsius(sen?.gpuTemp), power: watts(sen?.gpuPower) }
       : null;
     const d = os.disk;
+    const drives = os.disks ?? [];   // Windows: one for each letter
     const b = os.battery;
 
     const alerts = [];
     if (params.alerts !== false) {
       if (Number.isFinite(sen?.cpuTemp) && sen.cpuTemp >= (params.cpu_temp ?? 90)) alerts.push({ id: "cpu-temp", text: `▦ CPU at ${celsius(sen.cpuTemp)}` });
       if (memPct != null && memPct >= (params.memory ?? 90)) alerts.push({ id: "memory", text: `▦ Memory ${memPct}% used` });
-      if (d && pctOf(d.used, d.total) >= 95) alerts.push({ id: "disk", text: `▦ Disk ${pctOf(d.used, d.total)}% full` });
+      for (const x of drives) if (pctOf(x.used, x.total) >= 95) alerts.push({ id: `disk-${x.name[0].toLowerCase()}`, text: `▦ Disk ${x.name} ${pctOf(x.used, x.total)}% full` });
+      if (!drives.length && d && pctOf(d.used, d.total) >= 95) alerts.push({ id: "disk", text: `▦ Disk ${pctOf(d.used, d.total)}% full` });
       if (b && b.state === "on battery" && b.pct <= 10) alerts.push({ id: "battery", text: `▦ Battery at ${b.pct}%` });
     }
 
@@ -386,7 +408,11 @@ export default {
       power: sen && Number.isFinite(sen.allPower) ? `CPU ${watts(sen.cpuPower)} · GPU ${watts(sen.gpuPower)} · all ${watts(sen.allPower)}` : "",
       fans: (sen?.fans ?? []).length ? sen.fans.map((r, i) => `fan ${i + 1} ${Math.round(r)} rpm`).join(" · ") : "",
       net: { ...net, rxSpark: spark(s.hist.rx, netMax), txSpark: spark(s.hist.tx, netMax), rxHist: [...s.hist.rx], txHist: [...s.hist.tx] },
-      disk: d ? { pct: pctOf(d.used, d.total), usedText: `${bytes(d.used, 0)} / ${bytes(d.total, 0)}`, freeText: `${bytes(d.free, 0)} free` } : null,
+      disk: d ? { pct: pctOf(d.used, d.total), usedText: `${bytes(d.used, 0)} / ${bytes(d.total, 0)}`, freeText: drives.length === 2 ? `${drives.map((x) => `${x.name} ${bytes(x.free, 0)}`).join(" · ")} free` : `${bytes(drives.length ? drives.reduce((a, x) => a + x.free, 0) : d.free, 0)} free` } : null,
+      // A meter for each: the drives on Windows, elsewhere the one disk.
+      disks: drives.length
+        ? drives.map((x) => ({ name: x.name, pct: pctOf(x.used, x.total), usedText: usedOfTotal(x) }))
+        : d ? [{ name: "Disk", pct: pctOf(d.used, d.total), usedText: `${bytes(d.used, 0)} / ${bytes(d.total, 0)}` }] : [],
       battery: b ? { pct: b.pct, state: b.state, charging: b.state !== "on battery", tone: b.state === "on battery" ? tone(100 - b.pct, 80, 90, "leaf") : "leaf", detail: [b.state, b.timeText, b.power].filter(Boolean).join(" · ") } : null,
       sensorHint: os.sensorHint,
       // 🌡 and ⚡ carry the emoji selector (U+FE0F): without it the terminal
@@ -398,7 +424,8 @@ export default {
         `CPU      ${cpuPct}%${load.length ? ` · load ${load[0].toFixed(2)}` : ""}${Number.isFinite(sen?.cpuTemp) ? ` · ${celsius(sen.cpuTemp)}` : ""}`,
         m ? `Memory   ${memPct}% · ${bytes(m.used)} / ${bytes(m.total, 0)}` : null,
         gpu?.pct != null ? `GPU      ${gpu.pct}%` : null,
-        d ? `Disk     ${pctOf(d.used, d.total)}% · ${bytes(d.free, 0)} free` : null,
+        ...drives.map((x) => `Disk ${x.name}  ${pctOf(x.used, x.total)}% · ${bytes(x.free, 0)} free`),
+        d && !drives.length ? `Disk     ${pctOf(d.used, d.total)}% · ${bytes(d.free, 0)} free` : null,
         rx != null ? `Network  ↓ ${net.rxText}  ↑ ${net.txText}` : null,
         b ? `Battery  ${b.pct}% · ${b.state}` : null,
       ].filter(Boolean).join("\n"),

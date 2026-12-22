@@ -87,6 +87,7 @@ describe("sysinfo on macOS", () => {
     assert.ok(Array.isArray(d.net.rxHist) && Array.isArray(d.net.txHist));            // the desktop's chart
     assert.deepEqual([d.net.rxText, d.net.txText], ["717 KB/s", "4.2 KB/s"]);   // en0 only: not loopback, not the VPN tunnel
     assert.deepEqual(d.disk, { pct: 80, usedText: "738 GB / 926 GB", freeText: "188 GB free" });
+    assert.deepEqual(d.disks, [{ name: "Disk", pct: 80, usedText: "738 GB / 926 GB" }]);   // one meter, as ever
     assert.deepEqual(d.battery, { pct: 85, state: "charging", charging: true, tone: "leaf", detail: "charging · 0:42 left · 33 W in" });
     assert.equal(d.sensorHint, "");
     assert.equal(d.band, "CPU 75% · mem 85% · 🛜 ↓717 KB/s ↑4.2 KB/s · 🌡\uFE0F 96°C · ⚡\uFE0F 85%");
@@ -199,6 +200,30 @@ describe("sysinfo on Windows", () => {
     await sysinfo.fetch({}, ctx);
     assert.equal(ps, 2);   // that one's still running: no second beside it
     answer('{"battery":[],"page":[{"total":1024,"used":512}]}');
+  });
+
+  it("shows every local drive, the system's first, and skips one it can't read", async () => {
+    const sizes = { C: [199, 27], D: [754, 30], E: null };
+    const ctx = (dataDir, ps) => ({
+      dataDir, platform: "win32", now: () => 1, loadavg: () => [0, 0, 0],
+      cpus: () => [core(100, 100)], totalmem: () => 16 * GB, freemem: () => 4 * GB,
+      fs: { statfs: async (p) => { const s = sizes[p[0]]; return s ? { bsize: 4096, blocks: s[0] * GB / 4096, bavail: s[1] * GB / 4096 } : null; } },
+      run: async (argv) => (argv[0] === "powershell" ? ps : null),
+    });
+    const before = process.env.SystemDrive;
+    process.env.SystemDrive = "C:";
+    try {
+      const d = await sysinfo.fetch({}, ctx("/rooms/monitor-win-drives", '{"battery":[],"page":[],"drives":["E:","D:","C:"]}'));
+      assert.deepEqual(d.disks, [{ name: "C:", pct: 86, usedText: "172/199 GB" }, { name: "D:", pct: 96, usedText: "724/754 GB" }]);
+      assert.equal(d.disk.freeText, "C: 27 GB · D: 30 GB free");
+      assert.deepEqual(d.alerts, [{ id: "disk-d", text: "▦ Disk D: 96% full" }]);
+      assert.match(d.share, /Disk C:  86% · 27 GB free\nDisk D:  96% · 30 GB free/);
+      // No answer from PowerShell: the system drive alone.
+      const alone = await sysinfo.fetch({}, ctx("/rooms/monitor-win-alone", null));
+      assert.deepEqual([alone.disks.map((x) => x.name), alone.disk.freeText], [["C:"], "27 GB free"]);
+    } finally {
+      if (before === undefined) delete process.env.SystemDrive; else process.env.SystemDrive = before;
+    }
   });
 
   it("takes a battery with no charge to report as none, not 0%", () => {

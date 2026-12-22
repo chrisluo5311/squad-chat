@@ -503,6 +503,14 @@ const btnLabel = (x, data) => (x.alt && x.altWhen && lookup(data, x.altWhen) ? x
 // filled, and once any button has a `lit` the others are drawn plain.
 const btnLook = (b, x, data) => (!b.buttons.some((y) => y.lit) ? {} : x.lit && lookup(data, x.lit) ? { variant: "primary" } : { plain: true, dimColor: false });
 
+// What a meter is drawn from: the data, or with `each` the data and one item
+// of that list as `it`, for each of them.
+function meterScopes(b, data) {
+  if (!b.each) return [data];
+  const items = lookup(data, b.each);
+  return (Array.isArray(items) ? items : []).slice(0, b.max ?? 8).map((it) => ({ ...data, it }));
+}
+
 // One widget's rows, at most `limit` of them: { nodes, height }.
 function widget(els, b, data, w, handlers, { limit = Infinity, accent, key = "w", room } = {}) {
   const { Box, Text, Button } = els;
@@ -733,8 +741,11 @@ function widget(els, b, data, w, handlers, { limit = Infinity, accent, key = "w"
     return { nodes, height: 2 + (caption ? 1 : 0) };
   }
   if (b.type === "meter") {
-    const pct = Number(lookup(data, b.value));
-    return { nodes: [meter(els, { key, label: fill(b.label, data), pct: Number.isFinite(pct) ? pct : undefined, width: w, right: b.right ? fill(b.right, data) : "", color: b.color ? color(b.color) : undefined })], height: 1 };
+    const nodes = meterScopes(b, data).map((d, i) => {
+      const pct = Number(lookup(d, b.value));
+      return meter(els, { key: b.each ? `${key}-${i}` : key, label: fill(b.label, d), pct: Number.isFinite(pct) ? pct : undefined, width: w, right: b.right ? fill(b.right, d) : "", color: b.color ? color(b.color) : undefined });
+    });
+    return { nodes, height: nodes.length };
   }
   const text = fillText(b.text, data);
   if (!text) return { nodes: [], height: 0 };
@@ -956,8 +967,10 @@ function widgetText(b, data) {
   if (b.type === "buttons") return [];
   if (b.type === "tiles") return [b.tiles.map((t) => `${fill(t.value, data)}${t.sub ? ` ${fill(t.sub, data)}` : ""}`).join("  ·  ")];
   if (b.type === "meter") {
-    const pct = Number(lookup(data, b.value));
-    return [`${fill(b.label, data)}  ${Number.isFinite(pct) ? `${Math.round(pct)}%` : "–"}${b.right ? `  ${fill(b.right, data)}` : ""}`];
+    return meterScopes(b, data).map((d) => {
+      const pct = Number(lookup(d, b.value));
+      return `${fill(b.label, d)}  ${Number.isFinite(pct) ? `${Math.round(pct)}%` : "–"}${b.right ? `  ${fill(b.right, d)}` : ""}`;
+    });
   }
   return [fillText(b.text, data)].filter(Boolean);
 }

@@ -2108,7 +2108,7 @@ test('Tech News room: stories with their links to copy and share', SLOW, async (
 })
 
 // rooms/monitor/room.json, as the bridge reports it.
-const MONITOR_ROOM = {"schema": 1, "id": "monitor", "version": "1.0.0", "name": "Monitor", "icon": "▦", "color": "teal", "description": "This computer's CPU, memory, GPU, network, disk and battery, and temperatures and power with macmon. Nothing leaves it.", "author": "squad-chat", "permissions": {"hosts": []}, "settings": {"alerts": {"type": "bool", "label": "Alerts", "default": true}, "cpu_temp": {"type": "int", "label": "CPU alert at °C", "default": 95, "min": 50, "max": 110}, "memory": {"type": "int", "label": "Memory alert at %", "default": 95, "min": 50, "max": 100}}, "providers": [{"id": "sys", "type": "sysinfo", "params": {"alerts": "$settings.alerts", "cpu_temp": "$settings.cpu_temp", "memory": "$settings.memory"}, "interval": {"visible": "2s", "background": "30s"}}], "layout": {"cards": [{"title": "CPU", "meta": "{sys.cpu.meta}", "body": [{"type": "meter", "label": "CPU", "value": "sys.cpu.pct", "right": "{sys.cpu.load}"}, {"type": "text", "text": "{sys.cpu.spark}", "color": "teal"}]}, {"title": "MEMORY", "when": "sys.mem", "meta": "{sys.mem.usedText}", "body": [{"type": "meter", "label": "Memory", "value": "sys.mem.pct", "right": "{sys.mem.usedText}"}, {"type": "meter", "label": "Pressure", "value": "sys.mem.pressure"}, {"type": "meter", "label": "Swap", "value": "sys.mem.swapPct", "right": "{sys.mem.swapText}"}]}, {"title": "GPU & POWER", "when": "sys.gpu", "meta": "{sys.gpu.tempText}", "body": [{"type": "meter", "label": "GPU", "value": "sys.gpu.pct", "right": "{sys.gpu.power}"}, {"type": "text", "text": "{sys.power}\n{sys.fans}\n{sys.sensorHint}"}]}, {"title": "NETWORK", "body": [{"type": "tiles", "tiles": [{"value": "↓ {sys.net.rxText}", "sub": "in", "color": "teal"}, {"value": "↑ {sys.net.txText}", "sub": "out", "color": "sky"}]}, {"type": "text", "text": "↓ {sys.net.rxSpark}\n↑ {sys.net.txSpark}"}]}, {"title": "DISK", "when": "sys.disk", "meta": "{sys.disk.freeText}", "body": {"type": "meter", "label": "Disk", "value": "sys.disk.pct", "right": "{sys.disk.usedText}"}}, {"title": "BATTERY", "when": "sys.battery", "meta": "{sys.battery.detail}", "body": {"type": "meter", "label": "Battery", "value": "sys.battery.pct", "right": "{sys.battery.state}"}}], "inline": [{"type": "meter", "label": "CPU", "value": "sys.cpu.pct", "right": "{sys.cpu.tempText}"}, {"type": "meter", "label": "Memory", "value": "sys.mem.pct", "right": "{sys.mem.usedText}"}, {"type": "text", "text": "↓ {sys.net.rxText}  ↑ {sys.net.txText}"}], "band": "{sys.band}", "hint": "/set cpu_temp 90 · /set alerts off · /chat set monitor", "placeholder": "/set memory 90 · /set alerts on · /help"}}
+const MONITOR_ROOM = {"schema": 1, "id": "monitor", "version": "1.0.0", "name": "Monitor", "icon": "▦", "color": "teal", "description": "This computer's CPU, memory, GPU, network, disk and battery, and temperatures and power with macmon. Nothing leaves it.", "author": "squad-chat", "permissions": {"hosts": []}, "settings": {"alerts": {"type": "bool", "label": "Alerts", "default": true}, "cpu_temp": {"type": "int", "label": "CPU alert at °C", "default": 95, "min": 50, "max": 110}, "memory": {"type": "int", "label": "Memory alert at %", "default": 95, "min": 50, "max": 100}}, "providers": [{"id": "sys", "type": "sysinfo", "params": {"alerts": "$settings.alerts", "cpu_temp": "$settings.cpu_temp", "memory": "$settings.memory"}, "interval": {"visible": "2s", "background": "30s"}}], "layout": {"cards": [{"title": "CPU", "meta": "{sys.cpu.meta}", "body": [{"type": "meter", "label": "CPU", "value": "sys.cpu.pct", "right": "{sys.cpu.load}"}, {"type": "text", "text": "{sys.cpu.spark}", "color": "teal"}]}, {"title": "MEMORY", "when": "sys.mem", "meta": "{sys.mem.usedText}", "body": [{"type": "meter", "label": "Memory", "value": "sys.mem.pct", "right": "{sys.mem.usedText}"}, {"type": "meter", "label": "Pressure", "value": "sys.mem.pressure"}, {"type": "meter", "label": "Swap", "value": "sys.mem.swapPct", "right": "{sys.mem.swapText}"}]}, {"title": "GPU & POWER", "when": "sys.gpu", "meta": "{sys.gpu.tempText}", "body": [{"type": "meter", "label": "GPU", "value": "sys.gpu.pct", "right": "{sys.gpu.power}"}, {"type": "text", "text": "{sys.power}\n{sys.fans}\n{sys.sensorHint}"}]}, {"title": "NETWORK", "body": [{"type": "tiles", "tiles": [{"value": "↓ {sys.net.rxText}", "sub": "in", "color": "teal"}, {"value": "↑ {sys.net.txText}", "sub": "out", "color": "sky"}]}, {"type": "text", "text": "↓ {sys.net.rxSpark}\n↑ {sys.net.txSpark}"}]}, {"title": "DISK", "when": "sys.disk", "meta": "{sys.disk.freeText}", "body": {"type": "meter", "each": "sys.disks", "label": "{it.name}", "value": "it.pct", "right": "{it.usedText}"}}, {"title": "BATTERY", "when": "sys.battery", "meta": "{sys.battery.detail}", "body": {"type": "meter", "label": "Battery", "value": "sys.battery.pct", "right": "{sys.battery.state}"}}], "inline": [{"type": "meter", "label": "CPU", "value": "sys.cpu.pct", "right": "{sys.cpu.tempText}"}, {"type": "meter", "label": "Memory", "value": "sys.mem.pct", "right": "{sys.mem.usedText}"}, {"type": "text", "text": "↓ {sys.net.rxText}  ↑ {sys.net.txText}"}], "band": "{sys.band}", "hint": "/set cpu_temp 90 · /set alerts off · /chat set monitor", "placeholder": "/set memory 90 · /set alerts on · /help"}}
 const SYS = (over: Record<string, any> = {}) => ({
   cpu: { pct: 42, cores: 12, load: 'load 4.90', spark: '▃▅▂', tempText: '56°C', power: '1.9 W', meta: '12 cores · 56°C · 1.9 W' },
   mem: { pct: 85, usedText: '27.1 GB / 32 GB', swapPct: 67, swapText: '3.3 GB / 5 GB', pressure: 57, spark: '▇▇' },
@@ -2117,6 +2117,7 @@ const SYS = (over: Record<string, any> = {}) => ({
   fans: '',
   net: { rxText: '367 KB/s', txText: '4.2 KB/s', rxSpark: '▁█', txSpark: '▁▁' },
   disk: { pct: 80, usedText: '737 GB / 926 GB', freeText: '189 GB free' },
+  disks: [{ name: 'Disk', pct: 80, usedText: '737 GB / 926 GB' }],
   battery: null,
   sensorHint: 'brew install macmon for temperatures, power and fans',
   band: 'CPU 42% · mem 85% · ↓367 KB/s ↑4.2 KB/s',
@@ -2203,6 +2204,23 @@ test('Monitor room: meters for CPU, memory, network and disk; cards without data
   expect(await band.find({ type: 'Text', text: '▦ Monitor' })).toBeDefined()
   expect(await band.find({ type: 'Text', text: 'CPU 42% · mem 85% · ↓367 KB/s ↑4.2 KB/s' })).toBeDefined()
   await band.unmount()
+})
+
+test('Monitor room on Windows: a meter for each drive, its figures in full', SLOW, async ($, on) => {
+  recordUi(on)
+  const bridge = fakeBridge(on, { store: { view: 'monitor' } })
+  await bridge.start($)
+  const disks = [{ name: 'C:', pct: 86, usedText: '172/199 GB' }, { name: 'D:', pct: 43, usedText: '326/754 GB' }]
+  bridge.emit({ type: 'ready', socket: '/tmp/fake.sock', pid: 1, chat: false }, ...monitorLoaded(), { type: 'fnroom', id: 'monitor', provider: 'sys', data: SYS({ disk: { pct: 86, usedText: '172 GB / 199 GB', freeText: 'C: 27 GB · D: 428 GB free' }, disks }), at: Date.now() })
+  await settle()
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...props('dock'), scroll: { offset: 0, bodyRows: 60 } } })
+  await settle()
+  const missing = []
+  for (const text of ['C: 27 GB · D: 428 GB free', 'C:', '86%', '172/199 GB', 'D:', '43%', '326/754 GB']) {
+    if (!(await ui.find({ type: 'Text', text }))) missing.push(text)
+  }
+  expect(missing).toEqual([])
+  await ui.unmount()
 })
 
 test('a room\'s alerts toast once each, again only after they clear, and never while quiet', SLOW, async ($, on) => {

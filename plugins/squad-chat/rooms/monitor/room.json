@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "monitor",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "name": "Monitor",
   "icon": "▦",
   "color": "teal",
@@ -73,7 +73,7 @@
         "title": "DISK",
         "when": "sys.disk",
         "meta": "{sys.disk.freeText}",
-        "body": { "type": "meter", "label": "Disk", "value": "sys.disk.pct", "right": "{sys.disk.usedText}" }
+        "body": { "type": "meter", "each": "sys.disks", "label": "{it.name}", "value": "it.pct", "right": "{it.usedText}" }
       },
       {
         "title": "BATTERY",
